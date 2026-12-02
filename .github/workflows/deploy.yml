@@ -67,7 +67,7 @@ jobs:
           }
           Start-Sleep -Seconds 2
 
-            # 10. Start backend
+        # 10. Start backend
       - name: Start Backend
         working-directory: ./BE-sistem-inventory
         shell: powershell
