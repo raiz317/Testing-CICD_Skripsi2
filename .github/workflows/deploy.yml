@@ -43,25 +43,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           D:\deploy-tools\mark.ps1 CICD $env:TRIAL build
 
-      # Jalankan backend (proses terpisah agar tidak ikut dimatikan runner)
+      # Jalankan backend (penanda dicatat SEBELUM peluncuran)
       - name: Start Backend
         working-directory: ./BE-sistem-inventory
         run: |
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL backend
           $dir = (Get-Location).Path
           $cmd = "cmd.exe /c npm start > `"$dir\backend.log`" 2>&1"
           $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
           if ($r.ReturnValue -ne 0) { exit 1 }
-          D:\deploy-tools\mark.ps1 CICD $env:TRIAL backend
 
-      # Jalankan frontend
+      # Jalankan frontend (penanda dicatat SEBELUM peluncuran)
       - name: Start Frontend
         working-directory: ./FE-sistem-inventory
         run: |
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL frontend
           $dir = (Get-Location).Path
           $cmd = "cmd.exe /c npm run preview -- --host 0.0.0.0 --port 5173 > `"$dir\frontend.log`" 2>&1"
           $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
           if ($r.ReturnValue -ne 0) { exit 1 }
-          D:\deploy-tools\mark.ps1 CICD $env:TRIAL frontend
 
       # Sanity testing dan titik akhir
       - name: Sanity Testing and Stop
