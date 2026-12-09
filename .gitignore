@@ -1,0 +1,8 @@
+actions-runner/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
