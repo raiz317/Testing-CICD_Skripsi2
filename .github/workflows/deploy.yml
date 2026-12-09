@@ -1,0 +1,76 @@
+name: CI/CD - Sistem Inventory & Supplier
+
+on:
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: "Nomor percobaan (0 = warm-up)"
+        required: true
+        default: "1"
+
+env:
+  TRIAL: ${{ github.event.inputs.trial }}
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Reset Environment
+        run: D:\deploy-tools\reset.ps1
+
+      - name: Mark Start
+        run: D:\deploy-tools\mark.ps1 CICD $env:TRIAL start
+
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          clean: false
+
+      - name: Verify Commit
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\deploy-tools\verify-commit.ps1" -Method CICD -Run $env:TRIAL -RepositoryPath "$($PWD.Path)"
+          if ($LASTEXITCODE -ne 0) {
+            D:\deploy-tools\mark.ps1 CICD $env:TRIAL invalid
+            exit 1
+          }
+
+      - name: Mark Source
+        run: D:\deploy-tools\mark.ps1 CICD $env:TRIAL source
+
+      - name: Build Frontend
+        working-directory: ./FE-sistem-inventory
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL build
+
+      - name: Start Backend
+        working-directory: ./BE-sistem-inventory
+        run: |
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL backend
+          $dir = (Get-Location).Path
+          $cmd = "cmd.exe /c npm start > `"$dir\backend.log`" 2>&1"
+          $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
+          if ($r.ReturnValue -ne 0) { exit 1 }
+
+      - name: Start Frontend
+        working-directory: ./FE-sistem-inventory
+        run: |
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL frontend
+          $dir = (Get-Location).Path
+          $cmd = "cmd.exe /c npm run preview -- --host 0.0.0.0 --port 5173 > `"$dir\frontend.log`" 2>&1"
+          $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
+          if ($r.ReturnValue -ne 0) { exit 1 }
+
+      - name: Sanity Testing and Stop
+        run: |
+          D:\deploy-tools\sanity-check.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          D:\deploy-tools\mark.ps1 CICD $env:TRIAL stop
+
+      - name: Mark Failure
+        if: failure()
+        run: D:\deploy-tools\mark.ps1 CICD $env:TRIAL fail
